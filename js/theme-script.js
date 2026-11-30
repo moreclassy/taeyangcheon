@@ -329,39 +329,67 @@ function contactform() {
       var url = "php/contact.php";
       // POST values in the background the the script URL
       var $form = $(this);
-      var $btn = $form.find('button[type="submit"]').prop('disabled', true);
+      var $btn = $form.find('button[type="submit"]');
+      if ($btn.prop('disabled')) return false;  // 보내는 중 두 번 누름 방지
+      var $btnLabel = $btn.find('span').length ? $btn.find('span') : $btn;
+      var btnText = $btnLabel.text();
       var siteType = $form.find('[name="site_type"]').val() || '';
       var purpose = $form.find('[name="purpose"]').val() || '';
-      var showAlert = function (type, text) {
-        $form.find('.messages').html('<div class="alert alert-' + type + ' alert-dismissable"><button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>' + text + '</div>');
+      var fallbackMsg = '전송에 실패했습니다. 잠시 후 다시 시도하시거나 전화로 문의해주세요.';
+      // 결과는 사용자가 보고 있는 '보내기' 버튼 근처에 보여준다 (폼이 길어 맨 위 안내는 화면 밖이라 안 보였음)
+      var reveal = function ($el) {
+        if ($el[0].scrollIntoView) $el[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        $el.trigger('focus');
       };
+      var showError = function (text) {
+        var $err = $form.find('.form-error');
+        if (!$err.length) $err = $('<div class="form-error" role="alert" tabindex="-1"></div>').insertBefore($btn);
+        $err.empty().append($('<div class="alert alert-danger"></div>').text(text || fallbackMsg));
+        reveal($err);
+      };
+      var showDone = function (text) {
+        $form.find('.form-error').remove();
+        var $done = $('<div class="form-done" role="status" tabindex="-1">' +
+          '<span class="form-done-mark" aria-hidden="true">&#10003;</span>' +
+          '<h3>문의가 접수되었습니다</h3><p class="form-done-msg"></p>' +
+          '<button type="button" class="btn btn-theme btn-radius form-done-again">다른 문의 보내기</button></div>');
+        $done.find('.form-done-msg').text(String(text || '').replace(/^문의가 접수되었습니다\.\s*/, ''));  // 제목과 같은 첫 문장은 뺌
+        $done.find('.form-done-again').on('click', function () {
+          $done.remove();
+          $form.show();
+          reveal($form.find('input, select, textarea').filter(':visible').first());
+        });
+        $form[0].reset();
+        if ($form.data('bs.validator')) $form.validator('reset');
+        $form.hide().after($done);
+        reveal($done);
+      };
+      $form.find('.form-error').remove();
+      $btn.prop('disabled', true).attr('aria-busy', 'true');
+      $btnLabel.text('보내는 중…');
       $.ajax({
         type: "POST",
         url: url,
         data: $form.serialize(),
         dataType: "json",
-        complete: function () { $btn.prop('disabled', false); },
+        timeout: 30000,
+        complete: function () {
+          $btn.prop('disabled', false).removeAttr('aria-busy');
+          $btnLabel.text(btnText);
+        },
         error: function (xhr) {
-          var msg = (xhr.responseJSON && xhr.responseJSON.message) || '전송에 실패했습니다. 잠시 후 다시 시도하시거나 전화로 문의해주세요.';
-          showAlert('danger', msg);
+          showError(xhr.responseJSON && xhr.responseJSON.message);
         },
         success: function (data) {
-          // data = JSON object that contact.php returns
-          // we recieve the type of the message: success x danger and apply it to the 
-          var messageAlert = 'alert-' + data.type;
-          var messageText = data.message;
-          // let's compose Bootstrap alert box HTML
-          var alertBox = '<div class="alert ' + messageAlert + ' alert-dismissable"><button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>' + messageText + '</div>';
-          // If we have messageAlert and messageText
-          if (messageAlert && messageText) {
-            // inject the alert to .messages div in our form
-            $('#contact-form, #queto-form').find('.messages').html(alertBox);
-            // empty the form
-            $('#contact-form, #queto-form')[0].reset();
-            // GA4 전환 이벤트 (js/analytics.js 에 측정 ID가 설정된 경우에만 동작)
-            if (data.type === 'success' && typeof window.gtag === 'function') {
-              window.gtag('event', 'generate_lead', { site_type: siteType, purpose: purpose });
-            }
+          // data = contact.php 가 돌려주는 JSON {type: 'success'|'danger', message}
+          if (!data || data.type !== 'success') {
+            showError(data && data.message);
+            return;
+          }
+          showDone(data.message);
+          // GA4 전환 이벤트 (js/analytics.js 에 측정 ID가 설정된 경우에만 동작)
+          if (typeof window.gtag === 'function') {
+            window.gtag('event', 'generate_lead', { site_type: siteType, purpose: purpose });
           }
         }
       });

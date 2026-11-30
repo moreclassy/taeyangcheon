@@ -395,3 +395,11 @@ a[href^="tel:"]{white-space:nowrap;}
 @media (min-width:1200px){.container{max-width:1170px;}}
 /* 갤러리 필터(theme-script.js galleryfilter). Isotope 대신 숨김 클래스 (2026-11-18) */
 .grid .grid-item.is-hidden{display:none;}
+/* 문의 폼 전송 결과 (theme-script.js contactform). 성공하면 폼 자리에 접수 안내, 실패하면 보내기 버튼 바로 위에 오류 (2026-11-30) */
+.form-error{outline:none;}
+.form-error .alert{margin-bottom:16px; font-size:15px;}
+.form-done{text-align:center; padding:48px 20px; border:2px solid #f9a305; background:#fff6e5; outline:none;}
+.form-done-mark{display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:50%; background:#f9a305; color:#1d1d1d; font-size:34px; font-weight:700; line-height:1; margin-bottom:16px;}
+.form-done h3{font-size:24px; margin-bottom:12px; color:#1d1d1d;}
+.form-done-msg{font-size:16px; color:#282925; margin:0 auto 24px; max-width:420px;}
+.btn-submit[aria-busy="true"]{opacity:0.75; cursor:progress;}
